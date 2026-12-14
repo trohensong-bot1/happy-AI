@@ -1,4 +1,11 @@
 require('dotenv').config();
+// ✨ 서버가 에러로 죽지 않도록 전역 핸들러
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled Rejection:', reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught Exception:', err);
+});
 const express = require('express');
 const path = require('path');
 const crypto = require('crypto');
@@ -137,9 +144,13 @@ app.post('/api/bootstrap', async (req, res) => {
 app.post('/api/report-input-ban', async (req, res) => {
   try {
     const { deviceId, inputLen } = req.body;
-    const device = await getDevice(deviceId);
-    if (!device) return res.status(404).json({ error: 'no device' });
-
+  const device = await getDevice(deviceId);
+  if (!device) {
+    return res.status(404).json({ error: 'no device' });
+  }
+  if (isRestricted(device)) {
+    return res.status(403).json({ error: 'restricted' });
+  }
     const newUsage = device.usage + (inputLen || 0);
     const newCensor = device.censor_count + 1;
     let restrictedUntil = device.restricted_until;
@@ -166,9 +177,11 @@ app.post('/api/chat/stream', async (req, res) => {
   if (!device) return res.status(404).json({ error: 'no device' });
   if (isRestricted(device)) return res.status(403).json({ error: 'restricted' });
 
-  res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('Connection', 'keep-alive');
+res.setHeader('Content-Type', 'text/event-stream');
+res.setHeader('Cache-Control', 'no-cache, no-transform');
+res.setHeader('Connection', 'keep-alive');
+res.setHeader('X-Accel-Buffering', 'no');  // ✨ Render 프록시 버퍼링 방지
+res.flushHeaders?.();       
   const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 
   try {
