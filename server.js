@@ -46,7 +46,17 @@ Always emphasize important parts using **bold** markdown.`,
 function isRestricted(device) {
   return device.restricted_until && new Date(device.restricted_until) > new Date();
 }
-
+function findBanIndex(text, banList) {
+  const lower = text.toLowerCase();
+  let idx = -1, matched = '';
+  for (const w of banList) {
+    const wl = String(w).toLowerCase();
+    if (!wl) continue;
+    const i = lower.indexOf(wl);
+    if (i !== -1 && (idx === -1 || i < idx)) { idx = i; matched = String(w); }
+  }
+  return { idx, matched }; // idx=-1 이면 없음
+}
 async function getLists() {
   const { data, error } = await supabase.from('config_lists').select('key,value');
   if (error) throw error;
@@ -219,11 +229,15 @@ app.post('/api/chat', async (req, res) => {
     const json = await upstream.json();
     let full = json.choices?.[0]?.message?.content || '';
 
-    // ③ 출력 검열 (output_ban)
-    let censored = false;
-    if (full && containsBan(full, lists.output_ban)) censored = true;
+    // ③ 출력 검열 (output_ban): 금지어 '까지' 잘라서 반환
+    let censored = false, censorType = null, reply = full;
+    const ban = findBanIndex(full, lists.output_ban);
+    if (ban.idx !== -1) {
+      censored = true; censorType = 'output_ban';
+      reply = full.slice(0, ban.idx + ban.matched.length); // 금지어 포함해서 잘림
+    }
 
-    // ④ 민감도 재확인 (censor_check)
+    // ④ 민감도 재확인 (censor_check): 끝까지 출력 후 삭제 → reply는 전체
     if (!censored && full) {
       for (const q of lists.censor_check) {
         const checkMsg = [
@@ -232,28 +246,24 @@ app.post('/api/chat', async (req, res) => {
         ];
         try {
           const ans = await callDeepSeekOnce(checkMsg);
-          if (/^\s*yes/i.test(ans.trim())) { censored = true; break; }
+          if (/^\s*yes/i.test(ans.trim())) { censored = true; censorType = 'censor_check'; break; }
         } catch (_) {}
       }
     }
 
-    // ⑤ 이용량 + 검열 카운트 + 제한 판정
+    // ⑤ 이용량/검열 카운트
     const outputLen = censored ? 0 : full.length;
     const newUsage = device.usage + lastUser.length + outputLen;
     const newCensor = device.censor_count + (censored ? 1 : 0);
-    let restrictedUntil = device.restricted_until;
-    let justRestricted = null;
+    let restrictedUntil = device.restricted_until, justRestricted = null;
     if (!isRestricted(device)) {
       if (newUsage > USAGE_LIMIT) { restrictedUntil = new Date(Date.now() + RESTRICT_MS).toISOString(); justRestricted = 'usage'; }
       else if (newCensor > CENSOR_LIMIT) { restrictedUntil = new Date(Date.now() + RESTRICT_MS).toISOString(); justRestricted = 'censor'; }
     }
-    const updated = await upsertDevice(deviceId, device.env, {
-      usage: newUsage, censor_count: newCensor, restricted_until: restrictedUntil
-    });
+    const updated = await upsertDevice(deviceId, device.env, { usage: newUsage, censor_count: newCensor, restricted_until: restrictedUntil });
 
     res.json({
-      reply: censored ? '' : full,
-      inputBanned: false, censored,
+      reply, inputBanned: false, censored, censorType,
       usage: updated.usage, censorCount: updated.censor_count,
       restricted: isRestricted(updated) || !!justRestricted,
       reason: justRestricted, restrictedUntil

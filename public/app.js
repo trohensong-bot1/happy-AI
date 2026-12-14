@@ -244,36 +244,29 @@ async function send() {
       finishTurn();
       return;
     }
-
     const data = await res.json();
 
     if (data.inputBanned) {
-      bubble.className = 'msg censored';
+      bubble.className = 'msg ai censored';
       bubble.textContent = t('inputBan');
       full = t('inputBan');
-    } else if (data.censored) {
- if (data.censorType === 'output_ban') {
-        // output_ban: 현재까지의 답변을 출력하고, 아래에 차단 메시지 추가
-        full = data.reply || '';
-        await typeOut(bubble, full);
-        
-        // 차단 메시지를 회색 박스로 추가
-        const banMsg = document.createElement('div');
-        banMsg.className = 'msg censored';
-        banMsg.textContent = t('outputBan');
-        chatArea.appendChild(banMsg);
-        chatArea.scrollTop = chatArea.scrollHeight;
-      } else if (data.censorType === 'censor_check') {
-        // censor_check: 전체 답변 삭제 후 차단 메시지로 교체
-        bubble.className = 'msg censored'; // ✨ 회색 박스
-        bubble.textContent = t('outputBan');
-        full = t('outputBan');
-      }
-      bubble.className = 'msg ai plain';
+    } else if (data.censored && data.censorType === 'output_ban') {
+      // 금지어까지 출력 → 그 아래 회색 차단 메시지
+      full = data.reply || '';
+      await typeOut(bubble, full);
+      const banMsg = document.createElement('div');
+      banMsg.className = 'msg ai censored';
+      banMsg.textContent = t('outputBan');
+      chatArea.appendChild(banMsg);
+      chatArea.scrollTop = chatArea.scrollHeight;
+    } else if (data.censored && data.censorType === 'censor_check') {
+      // 끝까지 출력 → 전체 삭제 → 회색 차단 메시지
+      const original = data.reply || '';
+      await typeOut(bubble, original);
+      bubble.className = 'msg ai censored';
       bubble.textContent = t('outputBan');
       full = t('outputBan');
     } else {
-      // ✨ 타이핑 효과 시뮬레이션 (SSE 없이 시각적 스트리밍)
       full = data.reply || '';
       await typeOut(bubble, full);
     }
