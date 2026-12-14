@@ -57,6 +57,23 @@ if (!['ko', 'en', 'ja', 'zh'].includes(currentLang)) {
   currentLang = ['ko', 'en', 'ja', 'zh'].includes(navLang) ? navLang : 'ko';
 }
 
+/* ================= 타이핑 효과 ================= */
+function typeOut(el, text) {
+  return new Promise(resolve => {
+    let i = 0;
+    const timer = setInterval(() => {
+      i += 2; // 한 번에 2자씩 (빠른 타이핑)
+      el.innerHTML = renderMd(text.slice(0, i));
+      chatArea.scrollTop = chatArea.scrollHeight;
+      if (i >= text.length) {
+        clearInterval(timer);
+        el.innerHTML = renderMd(text);
+        resolve();
+      }
+    }, 25);
+  });
+}
+
 function t(key) {
   return TRANSLATIONS[currentLang]?.[key] || TRANSLATIONS.ko[key] || key;
 }
@@ -213,54 +230,47 @@ async function send() {
   const bubble = addMsg('ai', '');
   let full = '';
   try {
-    const res = await fetch('/api/chat/stream', {
+    const res = await fetch('/api/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ deviceId: getDeviceId(), messages: history, language: currentLang })
     });
-    if (res.status === 403) { applyRestriction('unknown'); finishTurn(); return; }
 
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buf = '';
-    let mode = '';
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += decoder.decode(value, { stream: true });
-      const lines = buf.split('\n');
-      buf = lines.pop();
-      for (const line of lines) {
-        if (line.startsWith('event: ')) mode = line.slice(7).trim();
-        else if (line.startsWith('data: ')) {
-          const payload = JSON.parse(line.slice(6));
-          if (mode === 'token') {
-            full += payload.text;
-            bubble.innerHTML = renderMd(full);
-            chatArea.scrollTop = chatArea.scrollHeight;
-          } else if (mode === 'input_banned') {
-            bubble.className = 'msg ai plain';
-            bubble.textContent = t('inputBan');
-            full = t('inputBan');
-          } else if (mode === 'output_censored') {
-            bubble.className = 'msg ai plain';
-            bubble.textContent = t('outputBan');
-            full = t('outputBan');
-          } else if (mode === 'done') {
-            if (payload.restrictedUntil) localStorage.setItem('happyai_until', payload.restrictedUntil);
-            if (payload.restricted) applyRestriction(payload.reason);
-          } else if (mode === 'error') {
-            bubble.textContent = t('networkError');
-          }
-        }
-      }
+    if (res.status === 403) { applyRestriction('unknown'); finishTurn(); return; }
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      console.error('서버 응답 오류:', res.status, errText);
+      bubble.className = 'msg ai plain';
+      bubble.textContent = `⚠️ 서버 오류 (${res.status})`;
+      finishTurn();
+      return;
     }
+
+    const data = await res.json();
+
+    if (data.inputBanned) {
+      bubble.className = 'msg ai plain';
+      bubble.textContent = t('inputBan');
+      full = t('inputBan');
+    } else if (data.censored) {
+      bubble.className = 'msg ai plain';
+      bubble.textContent = t('outputBan');
+      full = t('outputBan');
+    } else {
+      // ✨ 타이핑 효과 시뮬레이션 (SSE 없이 시각적 스트리밍)
+      full = data.reply || '';
+      await typeOut(bubble, full);
+    }
+
+    if (data.restrictedUntil) localStorage.setItem('happyai_until', data.restrictedUntil);
+    if (data.restricted) applyRestriction(data.reason);
   } catch (e) {
+    console.error('스트리밍 실패:', e);
+    bubble.className = 'msg ai plain';
     bubble.textContent = t('networkError');
   }
   history.push({ role: 'assistant', content: full });
   finishTurn();
 }
-
 function finishTurn() {
   busy = false;
   if (!restricted) sendBtn.disabled = false;

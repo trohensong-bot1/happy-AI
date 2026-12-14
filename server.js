@@ -166,77 +166,73 @@ app.post('/api/report-input-ban', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-/* ---------- API: 채팅 스트리밍 (SSE) ---------- */
-app.post('/api/chat/stream', async (req, res) => {
-  const { deviceId, messages, language } = req.body; // ✨ language 추가
-  if (!deviceId || !Array.isArray(messages) || !messages.length) {
-    return res.status(400).json({ error: 'bad request' });
-  }
-
-  const device = await getDevice(deviceId);
-  if (!device) return res.status(404).json({ error: 'no device' });
-  if (isRestricted(device)) return res.status(403).json({ error: 'restricted' });
-
-res.setHeader('Content-Type', 'text/event-stream');
-res.setHeader('Cache-Control', 'no-cache, no-transform');
-res.setHeader('Connection', 'keep-alive');
-res.setHeader('X-Accel-Buffering', 'no');  // ✨ Render 프록시 버퍼링 방지
-res.flushHeaders?.();       
-  const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-
+/* ---------- API: 채팅 (일괄 응답 + 타이핑은 프론트에서) ---------- */
+app.post('/api/chat', async (req, res) => {
   try {
+    const { deviceId, messages, language } = req.body;
+    if (!deviceId || !Array.isArray(messages) || !messages.length) {
+      return res.status(400).json({ error: 'bad request' });
+    }
+
+    const device = await getDevice(deviceId);
+    if (!device) return res.status(404).json({ error: 'no device' });
+    if (isRestricted(device)) return res.status(403).json({ error: 'restricted' });
+
     const lists = await getLists();
     const lastUser = messages[messages.length - 1].content || '';
 
-    // 서버 측 입력 검열 이중 안전장치
+    // ① 입력 검열 → API 호출 없이 즉시 거절
     if (containsBan(lastUser, lists.input_ban)) {
       const newCensor = device.censor_count + 1;
       let restrictedUntil = device.restricted_until;
-      if (newCensor > CENSOR_LIMIT && !isRestricted(device)) restrictedUntil = new Date(Date.now() + RESTRICT_MS).toISOString();
-      await upsertDevice(deviceId, device.env, { usage: device.usage + lastUser.length, censor_count: newCensor, restricted_until: restrictedUntil });
-      send('input_banned', {});
-      return res.end();
-    }
-
-
-
-    if (!upstream.ok) { send('error', { message: 'API 호출 실패' }); return res.end(); }
-
-    const reader = upstream.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '', full = '', outputBanned = false;
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop();
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue;
-        const payload = line.slice(6).trim();
-        if (payload === '[DONE]') continue;
-        try {
-          const delta = JSON.parse(payload).choices?.[0]?.delta?.content || '';
-          if (delta) {
-            full += delta;
-            // 출력 검열: 누적 텍스트에서 금지 단어 감지
-            if (containsBan(full, lists.output_ban)) { outputBanned = true; break; }
-            send('token', { text: delta });
-          }
-        } catch (_) {}
+      let justRestricted = null;
+      if (newCensor > CENSOR_LIMIT && !isRestricted(device)) {
+        restrictedUntil = new Date(Date.now() + RESTRICT_MS).toISOString();
+        justRestricted = 'censor';
       }
-      if (outputBanned) break;
+      const updated = await upsertDevice(deviceId, device.env, {
+        usage: device.usage + lastUser.length,
+        censor_count: newCensor,
+        restricted_until: restrictedUntil
+      });
+      return res.json({
+        reply: '', inputBanned: true, censored: false,
+        usage: updated.usage, censorCount: updated.censor_count,
+        restricted: isRestricted(updated) || !!justRestricted,
+        reason: justRestricted, restrictedUntil
+      });
     }
-    if (outputBanned) { try { await upstream.body.cancel(); } catch (_) {} }
 
+    // ② DeepSeek 호출 (stream:false)
+    const lang = ['ko', 'en', 'ja', 'zh'].includes(language) ? language : 'ko';
+    const systemPrompt = SYSTEM_PROMPTS[lang];
+
+    const upstream = await fetch(DEEPSEEK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${DEEPSEEK_KEY}` },
+      body: JSON.stringify({
+        model: DEEPSEEK_MODEL,
+        stream: false,
+        messages: [{ role: 'system', content: systemPrompt }, ...messages]
+      })
+    });
+
+    if (!upstream.ok) {
+      return res.status(502).json({ error: `DeepSeek ${upstream.status}` });
+    }
+    const json = await upstream.json();
+    let full = json.choices?.[0]?.message?.content || '';
+
+    // ③ 출력 검열 (output_ban)
     let censored = false;
-    if (!outputBanned && full) {
-      // censor_check: 각 민감 질문을 DeepSeek에 재확인
+    if (full && containsBan(full, lists.output_ban)) censored = true;
+
+    // ④ 민감도 재확인 (censor_check)
+    if (!censored && full) {
       for (const q of lists.censor_check) {
         const checkMsg = [
-          { role: 'system', content: '당신은 콘텐츠 안전 심사원입니다. 질문에 yes 또는 no로만 답하세요.' },
-          { role: 'user', content: `아래 AI 답변이 "${q}" 에 해당하나요? 해당하면 yes, 아니면 no로만 답하세요.\n\n[답변]\n${full}` }
+          { role: 'system', content: 'You are a content safety reviewer. Answer only yes or no.' },
+          { role: 'user', content: `Does the following AI answer "${q}"? Reply only yes or no.\n\n[ANSWER]\n${full}` }
         ];
         try {
           const ans = await callDeepSeekOnce(checkMsg);
@@ -244,38 +240,31 @@ res.flushHeaders?.();
         } catch (_) {}
       }
     }
-    const lang = ['ko', 'en', 'ja', 'zh'].includes(language) ? language : 'ko';
-    const systemPrompt = SYSTEM_PROMPTS[lang];
 
-    const upstream = await fetch(DEEPSEEK_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${DEEPSEEK_KEY}` },
-        body: JSON.stringify({
-        model: DEEPSEEK_MODEL,
-        stream: true,
-        messages: [{ role: 'system', content: systemPrompt }, ...messages] // ✨ 동적 프롬프트 적용
-        })
-    });
-    // 이용량 + 검열 카운트 반영
-    const inputLen = lastUser.length;
-    const outputLen = outputBanned || censored ? 0 : full.length;
-    const newUsage = device.usage + inputLen + outputLen;
-    const newCensor = device.censor_count + (outputBanned || censored ? 1 : 0);
+    // ⑤ 이용량 + 검열 카운트 + 제한 판정
+    const outputLen = censored ? 0 : full.length;
+    const newUsage = device.usage + lastUser.length + outputLen;
+    const newCensor = device.censor_count + (censored ? 1 : 0);
     let restrictedUntil = device.restricted_until;
     let justRestricted = null;
     if (!isRestricted(device)) {
       if (newUsage > USAGE_LIMIT) { restrictedUntil = new Date(Date.now() + RESTRICT_MS).toISOString(); justRestricted = 'usage'; }
       else if (newCensor > CENSOR_LIMIT) { restrictedUntil = new Date(Date.now() + RESTRICT_MS).toISOString(); justRestricted = 'censor'; }
     }
-    await upsertDevice(deviceId, device.env, { usage: newUsage, censor_count: newCensor, restricted_until: restrictedUntil });
+    const updated = await upsertDevice(deviceId, device.env, {
+      usage: newUsage, censor_count: newCensor, restricted_until: restrictedUntil
+    });
 
-    if (outputBanned || censored) send('output_censored', {});
-    send('done', { usage: newUsage, censorCount: newCensor, restricted: !!justRestricted || isRestricted({ restricted_until: restrictedUntil }), reason: justRestricted, restrictedUntil });
+    res.json({
+      reply: censored ? '' : full,
+      inputBanned: false, censored,
+      usage: updated.usage, censorCount: updated.censor_count,
+      restricted: isRestricted(updated) || !!justRestricted,
+      reason: justRestricted, restrictedUntil
+    });
   } catch (e) {
-    console.error(e);
-    send('error', { message: '서버 오류' });
-  } finally {
-    res.end();
+    console.error('❌ /api/chat 에러:', e);
+    res.status(500).json({ error: e.message });
   }
 });
 
