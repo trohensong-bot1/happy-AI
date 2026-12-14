@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Happy AI</title>
+<link rel="stylesheet" href="style.css">
+<script src="translations.js"></script> <!-- ✨ 추가 -->
+</head>
+<body>
+  <header class="header">
+    <h1 class="header-title">Happy AI</h1>
+    <button class="menu-btn" id="menuBtn" aria-label="Menu">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+    </button>
+    <div class="dropdown" id="dropdown" hidden>
+      <button class="dropdown-item" id="menuGuide"></button>
+      <button class="dropdown-item" id="menuCredit"></button>
+      <button class="dropdown-item" id="menuLang"></button> <!-- ✨ 추가 -->
+    </div>
+  </header>
+
+  <main class="chat-area" id="chatArea"></main>
+
+  <footer class="input-bar">
+    <input type="text" id="msgInput" autocomplete="off">
+    <button id="sendBtn" class="send-btn"></button>
+  </footer>
+
+  <div class="modal-overlay" id="modalOverlay" hidden>
+    <div class="modal" id="modalBox">
+      <h2 class="modal-title" id="modalTitle"></h2>
+      <div class="modal-body" id="modalBody"></div>
+      <div id="modalExtra"></div> <!-- ✨ 언어 선택 버튼용 -->
+      <button class="modal-close" id="modalClose"></button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

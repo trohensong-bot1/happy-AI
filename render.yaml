@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: happy-ai
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: USAGE_LIMIT
+        value: "50000"
+      - key: CENSOR_LIMIT
+        value: "10"
+      - key: RESTRICT_HOURS
+        value: "24"
