@@ -4,7 +4,7 @@ const TRANSLATIONS = {
     menuGuide: "안내사항", menuCredit: "크레딧", menuLang: "언어", langTitle: "언어 설정",
     placeholder: "메시지를 입력하세요...", placeholderRestricted: "이용이 제한되었습니다.", sendBtn: "전송",
     welcome: "안녕하세요! Happy AI입니다. 궁금한 점을 물어보세요.",
-    guideTitle: "안내사항", guideBody: "• Happy AI는 학교 관련 질문에 답하는 챗봇입니다.\n• 민감하거나 부적절한 질문은 제한될 수 있습니다.\n• 하루 이용량과 검열 횟수에 제한이 있습니다.",
+    guideTitle: "안내사항", guideBody: "• Happy AI는 친근하고 유능한 AI 어시스턴트입니다.\n• 민감하거나 부적절한 질문은 제한될 수 있습니다.\n• 하루 이용량과 검열 횟수에 제한이 있습니다.",
     creditTitle: "크레딧", creditBody: "행복을 부르는 Happy AI 연구소에서 개발되었습니다. 아이디어를 준 량원펑과 저렴한 값에 API를 제공한 DeepSeek, 그리고 개발을 도와준 알리바바(Qwen)에게 감사드립니다.",
     inputBan: "죄송합니다. 현재 제 범위를 벗어난 질문입니다. 다른 이야기를 해볼까요?",
     outputBan: "죄송합니다. 제 답변 중에 부적절한 내용이 포함되어 있었습니다. 다른 주제로 이야기 나눠볼까요?",
@@ -16,7 +16,7 @@ const TRANSLATIONS = {
     menuGuide: "Guide", menuCredit: "Credits", menuLang: "Language", langTitle: "Language",
     placeholder: "Type a message...", placeholderRestricted: "Usage is restricted.", sendBtn: "Send",
     welcome: "Hello! I'm Happy AI. Ask me anything you're curious about.",
-    guideTitle: "Guide", guideBody: "• Happy AI is a chatbot that answers school-related questions.\n• Sensitive or inappropriate questions may be restricted.\n• There are daily usage and censorship limits.",
+    guideTitle: "Guide", guideBody: "• You are Happy AI, a friendly and capable AI assistant.\n• Sensitive or inappropriate questions may be restricted.\n• There are daily usage and censorship limits.",
     creditTitle: "Credits", creditBody: "Developed by Happy AI Research Institute. Thanks to Liang Yuanpeng, DeepSeek, and Alibaba (Qwen).",
     inputBan: "Sorry. This question is out of my scope. Shall we talk about something else?",
     outputBan: "Sorry. My response contained inappropriate content. Shall we talk about another topic?",
@@ -248,10 +248,27 @@ async function send() {
     const data = await res.json();
 
     if (data.inputBanned) {
-      bubble.className = 'msg ai plain';
+      bubble.className = 'msg censored';
       bubble.textContent = t('inputBan');
       full = t('inputBan');
     } else if (data.censored) {
+ if (data.censorType === 'output_ban') {
+        // output_ban: 현재까지의 답변을 출력하고, 아래에 차단 메시지 추가
+        full = data.reply || '';
+        await typeOut(bubble, full);
+        
+        // 차단 메시지를 회색 박스로 추가
+        const banMsg = document.createElement('div');
+        banMsg.className = 'msg censored';
+        banMsg.textContent = t('outputBan');
+        chatArea.appendChild(banMsg);
+        chatArea.scrollTop = chatArea.scrollHeight;
+      } else if (data.censorType === 'censor_check') {
+        // censor_check: 전체 답변 삭제 후 차단 메시지로 교체
+        bubble.className = 'msg censored'; // ✨ 회색 박스
+        bubble.textContent = t('outputBan');
+        full = t('outputBan');
+      }
       bubble.className = 'msg ai plain';
       bubble.textContent = t('outputBan');
       full = t('outputBan');
