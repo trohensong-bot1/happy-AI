@@ -85,3 +85,6 @@ body { display: flex; flex-direction: column; background: #f7f8fa; }
   font-weight: 700;
   cursor: pointer;
 }
+[hidden] {
+  display: none !important;
+}
