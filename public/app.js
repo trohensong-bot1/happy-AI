@@ -51,13 +51,6 @@ const TRANSLATIONS = {
 };
 
 /* ================= 상태 ================= */
-const $ = id => document.getElementById(id);
-const chatArea = $('chatArea'), msgInput = $('msgInput'), sendBtn = $('sendBtn');
-let history = [];
-let lists = { input_ban: [], output_ban: [], censor_check: [] };
-let restricted = false;
-let busy = false;
-
 let currentLang = localStorage.getItem('happyai_lang') || 'ko';
 if (!['ko', 'en', 'ja', 'zh'].includes(currentLang)) {
   const navLang = navigator.language.slice(0, 2);
@@ -67,6 +60,13 @@ if (!['ko', 'en', 'ja', 'zh'].includes(currentLang)) {
 function t(key) {
   return TRANSLATIONS[currentLang]?.[key] || TRANSLATIONS.ko[key] || key;
 }
+
+const $ = id => document.getElementById(id);
+const chatArea = $('chatArea'), msgInput = $('msgInput'), sendBtn = $('sendBtn');
+let history = [];
+let lists = { input_ban: [], output_ban: [], censor_check: [] };
+let restricted = false;
+let busy = false;
 
 /* ================= 기기 지문 ================= */
 function getDeviceId() {
@@ -98,16 +98,29 @@ function addMsg(role, text, cls = '') {
   return div;
 }
 
-/* ================= 모달 ================= */
+/* ================= 모달 (수정됨!) ================= */
 function showModal(title, body, extraHtml = '') {
   $('modalTitle').textContent = title;
   $('modalBody').textContent = body;
   $('modalExtra').innerHTML = extraHtml;
   $('modalOverlay').hidden = false;
 }
-function hideModal() { $('modalOverlay').hidden = true; }
-$('modalClose').onclick = hideModal;
-$('modalOverlay').addEventListener('click', e => { if (e.target === $('modalOverlay')) hideModal(); });
+
+function hideModal() { 
+  $('modalOverlay').hidden = true; 
+}
+
+// ✨ 닫기 버튼 클릭 이벤트 (DOMContentLoaded 이후 실행 보장)
+$('modalClose').addEventListener('click', function() {
+  hideModal();
+});
+
+// ✨ 오버레이 배경 클릭 시 닫기
+$('modalOverlay').addEventListener('click', function(e) {
+  if (e.target === $('modalOverlay')) {
+    hideModal();
+  }
+});
 
 /* ================= UI 텍스트 업데이트 ================= */
 function updateUIText() {
@@ -142,14 +155,15 @@ function showLangModal() {
   ).join('');
   showModal(t('langTitle'), '', `<div class="lang-grid">${buttons}</div>`);
   
-  document.querySelectorAll('.lang-btn').forEach(btn => {
-    btn.onclick = () => {
-      currentLang = btn.dataset.lang;
+  // ✨ 동적 생성 버튼에 이벤트 위임 사용
+  $('modalExtra').onclick = function(e) {
+    if (e.target.classList.contains('lang-btn')) {
+      currentLang = e.target.dataset.lang;
       localStorage.setItem('happyai_lang', currentLang);
       updateUIText();
       hideModal();
-    };
-  });
+    }
+  };
 }
 
 /* ================= 부트스트랩 ================= */
