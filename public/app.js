@@ -1,3 +1,55 @@
+/* ================= 번역 데이터 ================= */
+const TRANSLATIONS = {
+  ko: {
+    menuGuide: "안내사항", menuCredit: "크레딧", menuLang: "언어", langTitle: "언어 설정",
+    placeholder: "메시지를 입력하세요...", placeholderRestricted: "이용이 제한되었습니다.", sendBtn: "전송",
+    welcome: "안녕하세요! Happy AI입니다. 궁금한 점을 물어보세요.",
+    guideTitle: "안내사항", guideBody: "• Happy AI는 학교 관련 질문에 답하는 챗봇입니다.\n• 민감하거나 부적절한 질문은 제한될 수 있습니다.\n• 하루 이용량과 검열 횟수에 제한이 있습니다.",
+    creditTitle: "크레딧", creditBody: "행복을 부르는 Happy AI 연구소에서 개발되었습니다. 아이디어를 준 량원펑과 저렴한 값에 API를 제공한 DeepSeek, 그리고 개발을 도와준 알리바바(Qwen)에게 감사드립니다.",
+    inputBan: "죄송합니다. 현재 제 범위를 벗어난 질문입니다. 다른 이야기를 해볼까요?",
+    outputBan: "죄송합니다. 제 답변 중에 부적절한 내용이 포함되어 있었습니다. 다른 주제로 이야기 나눠볼까요?",
+    restrictTitle: "이용 제한됨", restrictUsage: "하루 이용량 한도를 초과하여 24시간 동안 이용이 제한됩니다.",
+    restrictCensor: "검열 횟수 한도(10회)를 초과하여 24시간 동안 이용이 제한됩니다.",
+    restrictUnknown: "이용이 제한되었습니다.", networkError: "⚠️ 네트워크 오류가 발생했습니다.", close: "닫기"
+  },
+  en: {
+    menuGuide: "Guide", menuCredit: "Credits", menuLang: "Language", langTitle: "Language",
+    placeholder: "Type a message...", placeholderRestricted: "Usage is restricted.", sendBtn: "Send",
+    welcome: "Hello! I'm Happy AI. Ask me anything you're curious about.",
+    guideTitle: "Guide", guideBody: "• Happy AI is a chatbot that answers school-related questions.\n• Sensitive or inappropriate questions may be restricted.\n• There are daily usage and censorship limits.",
+    creditTitle: "Credits", creditBody: "Developed by Happy AI Research Institute. Thanks to Liang Yuanpeng, DeepSeek, and Alibaba (Qwen).",
+    inputBan: "Sorry. This question is out of my scope. Shall we talk about something else?",
+    outputBan: "Sorry. My response contained inappropriate content. Shall we talk about another topic?",
+    restrictTitle: "Usage Restricted", restrictUsage: "You have exceeded the daily usage limit and are restricted for 24 hours.",
+    restrictCensor: "You have exceeded the censorship limit (10 times) and are restricted for 24 hours.",
+    restrictUnknown: "Usage is restricted.", networkError: "⚠️ A network error occurred.", close: "Close"
+  },
+  ja: {
+    menuGuide: "ガイド", menuCredit: "クレジット", menuLang: "言語", langTitle: "言語設定",
+    placeholder: "メッセージを入力してください...", placeholderRestricted: "利用が制限されています。", sendBtn: "送信",
+    welcome: "こんにちは！Happy AIです。気になることを聞いてみてください。",
+    guideTitle: "ガイド", guideBody: "• Happy AIは学校に関する質問に答えるチャットボットです。\n• 機密性や不適切な質問は制限される場合があります。\n• 1日の利用量と検閲回数に制限があります。",
+    creditTitle: "クレジット", creditBody: "幸せを呼ぶHappy AI研究所によって開発されました。Liang Yuanpeng、DeepSeek、Alibaba(Qwen)に感謝します。",
+    inputBan: "申し訳ありません。現在、私の範囲を超えた質問です。他の話をしましょうか？",
+    outputBan: "申し訳ありません。回答に不適切な内容が含まれていました。別の話題で話し合いましょうか？",
+    restrictTitle: "利用制限", restrictUsage: "1日の利用量制限を超えたため、24時間利用が制限されます。",
+    restrictCensor: "検閲回数制限(10回)を超えたため、24時間利用が制限されます。",
+    restrictUnknown: "利用が制限されています。", networkError: "⚠️ ネットワークエラーが発生しました。", close: "閉じる"
+  },
+  zh: {
+    menuGuide: "指南", menuCredit: "致谢", menuLang: "语言", langTitle: "语言设置",
+    placeholder: "请输入消息...", placeholderRestricted: "使用已受限。", sendBtn: "发送",
+    welcome: "你好！我是 Happy AI。请问有什么想知道的？",
+    guideTitle: "指南", guideBody: "• Happy AI 是一个回答学校相关问题的聊天机器人。\n• 敏感或不适当的问题可能会受到限制。\n• 每日使用量和审查次数有限制。",
+    creditTitle: "致谢", creditBody: "由带来幸福的 Happy AI 研究所开发。感谢 Liang Yuanpeng, DeepSeek, 以及阿里巴巴(Qwen)。",
+    inputBan: "抱歉。这个问题超出了我的范围。我们聊聊别的吧？",
+    outputBan: "抱歉。我的回答中包含了不适当的内容。我们换个话题聊聊吧？",
+    restrictTitle: "使用受限", restrictUsage: "您已超过每日使用量限制，将在24小时内被限制使用。",
+    restrictCensor: "您已超过审查次数限制(10次)，将在24小时内被限制使用。",
+    restrictUnknown: "使用已受限。", networkError: "⚠️ 发生网络错误。", close: "关闭"
+  }
+};
+
 /* ================= 상태 ================= */
 const $ = id => document.getElementById(id);
 const chatArea = $('chatArea'), msgInput = $('msgInput'), sendBtn = $('sendBtn');
@@ -6,11 +58,14 @@ let lists = { input_ban: [], output_ban: [], censor_check: [] };
 let restricted = false;
 let busy = false;
 
-// ✨ 언어 설정 (로컬스토리지에서 불러오기, 없으면 브라우저 언어 기반)
 let currentLang = localStorage.getItem('happyai_lang') || 'ko';
 if (!['ko', 'en', 'ja', 'zh'].includes(currentLang)) {
   const navLang = navigator.language.slice(0, 2);
   currentLang = ['ko', 'en', 'ja', 'zh'].includes(navLang) ? navLang : 'ko';
+}
+
+function t(key) {
+  return TRANSLATIONS[currentLang]?.[key] || TRANSLATIONS.ko[key] || key;
 }
 
 /* ================= 기기 지문 ================= */
@@ -61,7 +116,7 @@ function updateUIText() {
   $('menuLang').textContent = t('menuLang');
   msgInput.placeholder = restricted ? t('placeholderRestricted') : t('placeholder');
   sendBtn.textContent = t('sendBtn');
-  $('modalClose').textContent = '✕'; // 닫기 버튼은 아이콘으로 통일하거나 t('close') 사용
+  $('modalClose').textContent = t('close');
 }
 
 /* ================= 이용 제한 적용 ================= */
@@ -85,7 +140,6 @@ function showLangModal() {
   const buttons = langs.map(l => 
     `<button class="lang-btn ${l.code === currentLang ? 'active' : ''}" data-lang="${l.code}">${l.name}</button>`
   ).join('');
-  
   showModal(t('langTitle'), '', `<div class="lang-grid">${buttons}</div>`);
   
   document.querySelectorAll('.lang-btn').forEach(btn => {
@@ -94,14 +148,13 @@ function showLangModal() {
       localStorage.setItem('happyai_lang', currentLang);
       updateUIText();
       hideModal();
-      // 언어 변경 시 AI에게 알리기 위해 히스토리에 시스템 메시지 추가 (선택사항)
     };
   });
 }
 
 /* ================= 부트스트랩 ================= */
 async function bootstrap() {
-  updateUIText(); // ✨ 초기 UI 텍스트 설정
+  updateUIText();
   addMsg('ai', t('welcome'));
   
   try {
@@ -148,7 +201,7 @@ async function send() {
   try {
     const res = await fetch('/api/chat/stream', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ deviceId: getDeviceId(), messages: history, language: currentLang }) // ✨ 언어 전송
+      body: JSON.stringify({ deviceId: getDeviceId(), messages: history, language: currentLang })
     });
     if (res.status === 403) { applyRestriction('unknown'); finishTurn(); return; }
 
@@ -204,7 +257,7 @@ $('menuBtn').onclick = e => { e.stopPropagation(); $('dropdown').hidden = !$('dr
 document.addEventListener('click', () => { $('dropdown').hidden = true; });
 $('menuGuide').onclick = () => showModal(t('guideTitle'), t('guideBody'));
 $('menuCredit').onclick = () => showModal(t('creditTitle'), t('creditBody'));
-$('menuLang').onclick = () => showLangModal(); // ✨ 언어 모달
+$('menuLang').onclick = () => showLangModal();
 
 /* ================= 이벤트 ================= */
 sendBtn.onclick = send;
