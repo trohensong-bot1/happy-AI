@@ -321,12 +321,15 @@ async function send() {
             body: JSON.stringify({ deviceId: getDeviceId(), answer: full })
           });
           const censorData = await censorRes.json();
-
           if (censorData.censored) {
+            // ✨ 기존 내용 완전 삭제 + 새 차단 메시지 삽입
+            bubble.innerHTML = ''; // 모든 자식 노드 제거
             bubble.className = 'msg ai censored';
-            bubble.textContent = t('outputBan');
+            const textNode = document.createTextNode(t('outputBan'));
+            bubble.appendChild(textNode);
             full = t('outputBan');
-          }
+            }
+
 
           if (censorData.restrictedUntil) localStorage.setItem('happyai_until', censorData.restrictedUntil);
           if (censorData.restricted) applyRestriction(censorData.reason);
