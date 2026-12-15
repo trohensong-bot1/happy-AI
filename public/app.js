@@ -285,7 +285,6 @@ async function send() {
 
   if (lists.input_ban.some(w => text.toLowerCase().includes(String(w).toLowerCase()))) {
     const banBubble = addMsg('ai', t('inputBan'), 'censored');
-    addCopyButton(banBubble, t('inputBan'));
     history.push({ role: 'assistant', content: t('inputBan') });
     try {
       const r = await fetch('/api/report-input-ban', { 
