@@ -10,7 +10,10 @@ const TRANSLATIONS = {
     outputBan: "죄송합니다. 제 답변 중에 부적절한 내용이 포함되어 있었습니다. 다른 주제로 이야기 나눠볼까요?",
     restrictTitle: "이용 제한됨", restrictUsage: "하루 이용량 한도를 초과하여 24시간 동안 이용이 제한됩니다.",
     restrictCensor: "검열 횟수 한도(10회)를 초과하여 24시간 동안 이용이 제한됩니다.",
-    restrictUnknown: "이용이 제한되었습니다.", networkError: "⚠️ 네트워크 오류가 발생했습니다.", close: "닫기", copied: "복사됨"
+    restrictUnknown: "이용이 제한되었습니다.", networkError: "⚠️ 네트워크 오류가 발생했습니다.", close: "닫기", copied: "복사됨",restrictUsageBody: "이용량 초과로 인해",
+restrictCensorBody: "부적절한 이용으로 인해",
+restrictUnknownBody: "이용이 제한되었습니다. 해제 시각:",
+restrictSuffix: "까지 이용이 제한됩니다."
   },
   en: {
     menuGuide: "Guide", menuCredit: "Credits", menuLang: "Language", langTitle: "Language",
@@ -22,7 +25,10 @@ const TRANSLATIONS = {
     outputBan: "Sorry. My response contained inappropriate content. Shall we talk about another topic?",
     restrictTitle: "Usage Restricted", restrictUsage: "You have exceeded the daily usage limit and are restricted for 24 hours.",
     restrictCensor: "You have exceeded the censorship limit (10 times) and are restricted for 24 hours.",
-    restrictUnknown: "Usage is restricted.", networkError: "⚠️ A network error occurred.", close: "Close", copied: "Copied"
+    restrictUnknown: "Usage is restricted.", networkError: "⚠️ A network error occurred.", close: "Close", copied: "Copied", restrictUsageBody: "Due to exceeding usage limit, access is restricted until",
+restrictCensorBody: "Due to inappropriate usage, access is restricted until",
+restrictUnknownBody: "Usage is restricted. Lifted at:",
+restrictSuffix: ""
   },
   ja: {
     menuGuide: "ガイド", menuCredit: "クレジット", menuLang: "言語", langTitle: "言語設定",
@@ -34,7 +40,10 @@ const TRANSLATIONS = {
     outputBan: "申し訳ありません。回答に不適切な内容が含まれていました。別の話題で話し合いましょうか？",
     restrictTitle: "利用制限", restrictUsage: "1日の利用量制限を超えたため、24時間利用が制限されます。",
     restrictCensor: "検閲回数制限(10回)を超えたため、24時間利用が制限されます。",
-    restrictUnknown: "利用が制限されています。", networkError: "⚠️ ネットワークエラーが発生しました。", close: "閉じる", copied: "コピーしました"
+    restrictUnknown: "利用が制限されています。", networkError: "⚠️ ネットワークエラーが発生しました。", close: "閉じる", copied: "コピーしました", restrictUsageBody: "利用量超過のため、",
+restrictCensorBody: "不適切な利用のため、",
+restrictUnknownBody: "利用が制限されています。解除時刻:",
+restrictSuffix: "まで利用が制限されます。"
   },
   zh: {
     menuGuide: "指南", menuCredit: "致谢", menuLang: "语言", langTitle: "语言设置",
@@ -46,7 +55,10 @@ const TRANSLATIONS = {
     outputBan: "抱歉。我的回答中包含了不适当的内容。我们换个话题聊聊吧？",
     restrictTitle: "使用受限", restrictUsage: "您已超过每日使用量限制，将在24小时内被限制使用。",
     restrictCensor: "您已超过审查次数限制(10次)，将在24小时内被限制使用。",
-    restrictUnknown: "使用已受限。", networkError: "⚠️ 发生网络错误。", close: "关闭", copied: "已复制"
+    restrictUnknown: "使用已受限。", networkError: "⚠️ 发生网络错误。", close: "关闭", copied: "已复制", restrictUsageBody: "因超出使用量限制，",
+restrictCensorBody: "因不当使用，",
+restrictUnknownBody: "使用已受限。解除时间:",
+restrictSuffix: "前将被限制使用。"
   }
 };
 
@@ -192,12 +204,20 @@ function applyRestriction(reason) {
   sendBtn.disabled = true;
   
   const until = localStorage.getItem('happyai_until');
-  const untilDate = until ? new Date(until).toLocaleString('ko-KR') : '알 수 없음';
-  const reasonText = reason === 'usage' 
-    ? `이용량 초과로 인해 ${untilDate}까지 이용이 제한됩니다.`
-    : reason === 'censor' 
-      ? `부적절한 이용으로 인해 ${untilDate}까지 이용이 제한됩니다.`
-      : `이용이 제한되었습니다. 해제 시각: ${untilDate}`;
+  // ✨ 언어별 날짜 포맷
+  const locale = currentLang === 'zh' ? 'zh-CN' : currentLang;
+  const untilDate = until ? new Date(until).toLocaleString(locale) : t('restrictUnknown');
+  
+  // ✨ 번역된 본문 조합
+  let reasonText;
+  if (reason === 'usage') {
+    reasonText = `${t('restrictUsageBody')} ${untilDate}${t('restrictSuffix')}`.trim();
+  } else if (reason === 'censor') {
+    reasonText = `${t('restrictCensorBody')} ${untilDate}${t('restrictSuffix')}`.trim();
+  } else {
+    reasonText = `${t('restrictUnknownBody')} ${untilDate}`;
+  }
+  
   showModal(t('restrictTitle'), reasonText);
 }
 
@@ -302,13 +322,15 @@ async function send() {
       bubble.className = 'msg ai censored';
       bubble.textContent = t('inputBan');
       full = t('inputBan');
-    } else if (data.censored && data.censorType === 'output_ban') {
-  // ✨ typeOut 생략 → 답변 출력 없이 즉시 차단 메시지로 교체
+} else if (data.censored && data.censorType === 'output_ban') {
+  full = data.reply || '';
+  await typeOut(bubble, full);   // ① 금지어까지 타이핑 출력
+  // ② 출력 끝난 뒤 같은 버블을 차단 메시지로 덮어쓰기 (별도 버블 X)
   bubble.className = 'msg ai censored';
   bubble.innerHTML = '';
   bubble.appendChild(document.createTextNode(t('outputBan')));
   full = t('outputBan');
-    }
+}
      else {
       full = data.reply || '';
       await typeOut(bubble, full);
