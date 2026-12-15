@@ -303,14 +303,13 @@ async function send() {
       bubble.textContent = t('inputBan');
       full = t('inputBan');
     } else if (data.censored && data.censorType === 'output_ban') {
-      full = data.reply || '';
-      await typeOut(bubble, full);
-      const banMsg = document.createElement('div');
-      banMsg.className = 'msg ai censored';
-      banMsg.textContent = t('outputBan');
-      chatArea.appendChild(banMsg);
-      chatArea.scrollTop = chatArea.scrollHeight;
-    } else {
+  // ✨ typeOut 생략 → 답변 출력 없이 즉시 차단 메시지로 교체
+  bubble.className = 'msg ai censored';
+  bubble.innerHTML = '';
+  bubble.appendChild(document.createTextNode(t('outputBan')));
+  full = t('outputBan');
+    }
+     else {
       full = data.reply || '';
       await typeOut(bubble, full);
 
