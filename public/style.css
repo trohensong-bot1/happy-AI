@@ -94,6 +94,59 @@ body { display: flex; flex-direction: column; background: #f7f8fa; }
   font-weight: 700;
   cursor: pointer;
 }
+
+/* 메시지 위치 상대화 (복사 버튼 절대 위치용) */
+.msg {
+  position: relative;
+}
+
+/* 복사 버튼 */
+.copy-btn {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: #f3f4f6;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 6px;
+  cursor: pointer;
+  color: #6b7280;
+  transition: all 0.2s;
+  opacity: 0;
+}
+.msg:hover .copy-btn {
+  opacity: 1;
+}
+.copy-btn:hover {
+  background: #e5e7eb;
+  color: #374151;
+}
+.copy-btn.copied {
+  background: #10b981;
+  color: #fff;
+  border-color: #10b981;
+}
+
+/* 토스트 메시지 */
+.toast {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: #1f2937;
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 14px;
+  opacity: 0;
+  transition: opacity 0.3s, transform 0.3s;
+  z-index: 1000;
+  pointer-events: none;
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
 [hidden] {
   display: none !important;
 }

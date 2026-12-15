@@ -237,20 +237,7 @@ app.post('/api/chat', async (req, res) => {
       reply = full.slice(0, ban.idx + ban.matched.length); // 금지어 포함해서 잘림
     }
 
-    // ④ 민감도 재확인 (censor_check): 끝까지 출력 후 삭제 → reply는 전체
-    if (!censored && full) {
-      for (const q of lists.censor_check) {
-        const checkMsg = [
-          { role: 'system', content: 'You are a content safety reviewer. Answer only yes or no.' },
-          { role: 'user', content: `Does the following AI answer "${q}"? Reply only yes or no.\n\n[ANSWER]\n${full}` }
-        ];
-        try {
-          const ans = await callDeepSeekOnce(checkMsg);
-          if (/^\s*yes/i.test(ans.trim())) { censored = true; censorType = 'censor_check'; break; }
-        } catch (_) {}
-      }
-    }
-
+   
     // ⑤ 이용량/검열 카운트
     const outputLen = censored ? 0 : full.length;
     const newUsage = device.usage + lastUser.length + outputLen;
@@ -270,6 +257,50 @@ app.post('/api/chat', async (req, res) => {
     });
   } catch (e) {
     console.error('❌ /api/chat 에러:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+/* ---------- API: 검열 확인 (censor_check) ---------- */
+app.post('/api/censor-check', async (req, res) => {
+  try {
+    const { deviceId, answer } = req.body;
+    if (!deviceId || !answer) return res.status(400).json({ error: 'bad request' });
+
+    const device = await getDevice(deviceId);
+    if (!device) return res.status(404).json({ error: 'no device' });
+    if (isRestricted(device)) return res.status(403).json({ error: 'restricted' });
+
+    const lists = await getLists();
+    let censored = false;
+
+    for (const q of lists.censor_check) {
+      const checkMsg = [
+        { role: 'system', content: 'You are a content safety reviewer. Answer only yes or no.' },
+        { role: 'user', content: `Does the following AI answer "${q}"? Reply only yes or no.\n\n[ANSWER]\n${answer}` }
+      ];
+      try {
+        const ans = await callDeepSeekOnce(checkMsg);
+        if (/^\s*yes/i.test(ans.trim())) { censored = true; break; }
+      } catch (_) {}
+    }
+
+    const newCensor = device.censor_count + (censored ? 1 : 0);
+    let restrictedUntil = device.restricted_until;
+    let justRestricted = null;
+    if (censored && !isRestricted(device) && newCensor > CENSOR_LIMIT) {
+      restrictedUntil = new Date(Date.now() + RESTRICT_MS).toISOString();
+      justRestricted = 'censor';
+    }
+    const updated = await upsertDevice(deviceId, device.env, { censor_count: newCensor, restricted_until: restrictedUntil });
+
+    res.json({
+      censored,
+      usage: updated.usage, censorCount: updated.censor_count,
+      restricted: isRestricted(updated) || !!justRestricted,
+      reason: justRestricted, restrictedUntil
+    });
+  } catch (e) {
+    console.error('❌ /api/censor-check 에러:', e);
     res.status(500).json({ error: e.message });
   }
 });

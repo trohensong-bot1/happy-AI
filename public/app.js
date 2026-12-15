@@ -10,7 +10,7 @@ const TRANSLATIONS = {
     outputBan: "죄송합니다. 제 답변 중에 부적절한 내용이 포함되어 있었습니다. 다른 주제로 이야기 나눠볼까요?",
     restrictTitle: "이용 제한됨", restrictUsage: "하루 이용량 한도를 초과하여 24시간 동안 이용이 제한됩니다.",
     restrictCensor: "검열 횟수 한도(10회)를 초과하여 24시간 동안 이용이 제한됩니다.",
-    restrictUnknown: "이용이 제한되었습니다.", networkError: "⚠️ 네트워크 오류가 발생했습니다.", close: "닫기"
+    restrictUnknown: "이용이 제한되었습니다.", networkError: "⚠️ 네트워크 오류가 발생했습니다.",  close: "닫기", copied: "복사됨"
   },
   en: {
     menuGuide: "Guide", menuCredit: "Credits", menuLang: "Language", langTitle: "Language",
@@ -22,7 +22,7 @@ const TRANSLATIONS = {
     outputBan: "Sorry. My response contained inappropriate content. Shall we talk about another topic?",
     restrictTitle: "Usage Restricted", restrictUsage: "You have exceeded the daily usage limit and are restricted for 24 hours.",
     restrictCensor: "You have exceeded the censorship limit (10 times) and are restricted for 24 hours.",
-    restrictUnknown: "Usage is restricted.", networkError: "⚠️ A network error occurred.", close: "Close"
+    restrictUnknown: "Usage is restricted.", networkError: "⚠️ A network error occurred.",  close: "Close", copied: "Copied"
   },
   ja: {
     menuGuide: "ガイド", menuCredit: "クレジット", menuLang: "言語", langTitle: "言語設定",
@@ -34,7 +34,7 @@ const TRANSLATIONS = {
     outputBan: "申し訳ありません。回答に不適切な内容が含まれていました。別の話題で話し合いましょうか？",
     restrictTitle: "利用制限", restrictUsage: "1日の利用量制限を超えたため、24時間利用が制限されます。",
     restrictCensor: "検閲回数制限(10回)を超えたため、24時間利用が制限されます。",
-    restrictUnknown: "利用が制限されています。", networkError: "⚠️ ネットワークエラーが発生しました。", close: "閉じる"
+    restrictUnknown: "利用が制限されています。", networkError: "⚠️ ネットワークエラーが発生しました。", close: "閉じる", copied: "コピーしました"
   },
   zh: {
     menuGuide: "指南", menuCredit: "致谢", menuLang: "语言", langTitle: "语言设置",
@@ -46,7 +46,7 @@ const TRANSLATIONS = {
     outputBan: "抱歉。我的回答中包含了不适当的内容。我们换个话题聊聊吧？",
     restrictTitle: "使用受限", restrictUsage: "您已超过每日使用量限制，将在24小时内被限制使用。",
     restrictCensor: "您已超过审查次数限制(10次)，将在24小时内被限制使用。",
-    restrictUnknown: "使用已受限。", networkError: "⚠️ 发生网络错误。", close: "关闭"
+    restrictUnknown: "使用已受限。", networkError: "⚠️ 发生网络错误。", close: "关闭", copied: "已复制"
   }
 };
 
@@ -57,23 +57,93 @@ if (!['ko', 'en', 'ja', 'zh'].includes(currentLang)) {
   currentLang = ['ko', 'en', 'ja', 'zh'].includes(navLang) ? navLang : 'ko';
 }
 
+/* ================= 복사 버튼 ================= */
+function addCopyButton(bubble, text) {
+  const btn = document.createElement('button');
+  btn.className = 'copy-btn';
+  btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  btn.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>';
+      btn.classList.add('copied');
+      showToast(t('copied'));
+      setTimeout(() => {
+        btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+        btn.classList.remove('copied');
+      }, 3000);
+    } catch (e) {
+      console.error('복사 실패:', e);
+    }
+  };
+  bubble.appendChild(btn);
+}
+
+/* ================= 복사 버튼 ================= */
+function addCopyButton(bubble, text) {
+  const btn = document.createElement('button');
+  btn.className = 'copy-btn';
+  btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  btn.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>';
+      btn.classList.add('copied');
+      showToast(t('copied'));
+      setTimeout(() => {
+        btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+        btn.classList.remove('copied');
+      }, 3000);
+    } catch (e) {
+      console.error('복사 실패:', e);
+    }
+  };
+  bubble.appendChild(btn);
+}
+
+/* ================= 토스트 메시지 ================= */
+function showToast(message) {
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = message;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.classList.add('show'), 10);
+  setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
+}
+/* ================= 토스트 메시지 ================= */
+function showToast(message) {
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = message;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.classList.add('show'), 10);
+  setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
+}
 /* ================= 타이핑 효과 ================= */
 function typeOut(el, text) {
   return new Promise(resolve => {
     let i = 0;
     const timer = setInterval(() => {
-      i += 2; // 한 번에 2자씩 (빠른 타이핑)
+      i += 2;
       el.innerHTML = renderMd(text.slice(0, i));
-      chatArea.scrollTop = chatArea.scrollHeight;
+      // ✨ 사용자가 맨 아래에 있을 때만 자동 스크롤
+      const isAtBottom = chatArea.scrollHeight - chatArea.scrollTop - chatArea.clientHeight < 50;
+      if (isAtBottom) chatArea.scrollTop = chatArea.scrollHeight;
       if (i >= text.length) {
         clearInterval(timer);
         el.innerHTML = renderMd(text);
+        addCopyButton(el, text); // ✨ 복사 버튼 추가
         resolve();
       }
     }, 25);
   });
 }
-
 function t(key) {
   return TRANSLATIONS[currentLang]?.[key] || TRANSLATIONS.ko[key] || key;
 }
@@ -155,7 +225,14 @@ function applyRestriction(reason) {
   msgInput.disabled = true;
   msgInput.placeholder = t('placeholderRestricted');
   sendBtn.disabled = true;
-  const reasonText = reason === 'usage' ? t('restrictUsage') : reason === 'censor' ? t('restrictCensor') : t('restrictUnknown');
+  
+  const until = localStorage.getItem('happyai_until');
+  const untilDate = until ? new Date(until).toLocaleString('ko-KR') : '알 수 없음';
+  const reasonText = reason === 'usage' 
+    ? `이용량 초과로 인해 ${untilDate}까지 이용이 제한됩니다.`
+    : reason === 'censor' 
+      ? `부적절한 이용으로 인해 ${untilDate}까지 이용이 제한됩니다.`
+      : `이용이 제한되었습니다. 해제 시각: ${untilDate}`;
   showModal(t('restrictTitle'), reasonText);
 }
 
@@ -179,33 +256,18 @@ function showLangModal() {
       localStorage.setItem('happyai_lang', currentLang);
       updateUIText();
       hideModal();
+        // 👇 이 아래 5줄을 추가하세요!
+      if (history.length === 0) {
+        const welcomeBubble = chatArea.querySelector('.msg.ai');
+        if (welcomeBubble) {
+          welcomeBubble.innerHTML = renderMd(t('welcome'));
+        }
+      }
     }
   };
 }
 
 /* ================= 부트스트랩 ================= */
-async function bootstrap() {
-  updateUIText();
-  addMsg('ai', t('welcome'));
-  
-  try {
-    const res = await fetch('/api/bootstrap', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ deviceId: getDeviceId(), env: getEnv() })
-    });
-    const data = await res.json();
-    lists = data.lists || lists;
-    if (data.restrictedUntil) localStorage.setItem('happyai_until', data.restrictedUntil);
-    if (data.restricted) applyRestriction(data.reason || 'unknown');
-  } catch (e) { console.error(e); }
-
-  if (!localStorage.getItem('happyai_guide_seen') && !restricted) {
-    showModal(t('guideTitle'), t('guideBody'));
-    localStorage.setItem('happyai_guide_seen', '1');
-  }
-}
-
-/* ================= 전송 로직 ================= */
 async function send() {
   const text = msgInput.value.trim();
   if (!text || busy || restricted) return;
@@ -215,11 +277,16 @@ async function send() {
   addMsg('user', text);
   history.push({ role: 'user', content: text });
 
+  // ① 입력 검열 (input_ban) → 회색 박스로 출력
   if (lists.input_ban.some(w => text.toLowerCase().includes(String(w).toLowerCase()))) {
-    addMsg('ai', t('inputBan'), 'plain');
+    const banBubble = addMsg('ai', t('inputBan'), 'censored');
+    addCopyButton(banBubble, t('inputBan'));
     history.push({ role: 'assistant', content: t('inputBan') });
     try {
-      const r = await fetch('/api/report-input-ban', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceId: getDeviceId(), inputLen: text.length }) });
+      const r = await fetch('/api/report-input-ban', { 
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, 
+        body: JSON.stringify({ deviceId: getDeviceId(), inputLen: text.length }) 
+      });
       const d = await r.json();
       if (d.restricted) { localStorage.setItem('happyai_until', d.restrictedUntil); applyRestriction(d.reason); }
     } catch (_) {}
@@ -239,13 +306,14 @@ async function send() {
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
       console.error('서버 응답 오류:', res.status, errText);
-      bubble.className = 'msg ai plain';
+      bubble.className = 'msg ai censored';
       bubble.textContent = `⚠️ 서버 오류 (${res.status})`;
       finishTurn();
       return;
     }
     const data = await res.json();
 
+    // ② 서버 응답 처리
     if (data.inputBanned) {
       bubble.className = 'msg ai censored';
       bubble.textContent = t('inputBan');
@@ -259,23 +327,40 @@ async function send() {
       banMsg.textContent = t('outputBan');
       chatArea.appendChild(banMsg);
       chatArea.scrollTop = chatArea.scrollHeight;
-    } else if (data.censored && data.censorType === 'censor_check') {
-      // 끝까지 출력 → 전체 삭제 → 회색 차단 메시지
-      const original = data.reply || '';
-      await typeOut(bubble, original);
-      bubble.className = 'msg ai censored';
-      bubble.textContent = t('outputBan');
-      full = t('outputBan');
     } else {
+      // ✨ 정상 답변: 끝까지 출력 후 censor_check 별도 호출
       full = data.reply || '';
       await typeOut(bubble, full);
+
+      // ✨ 스트리밍 완료 후 별도 API로 검열 확인 (텀 확보)
+      if (full) {
+        try {
+          const censorRes = await fetch('/api/censor-check', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ deviceId: getDeviceId(), answer: full })
+          });
+          const censorData = await censorRes.json();
+
+          if (censorData.censored) {
+            // 전체 답변 삭제 → 회색 차단 메시지로 교체
+            bubble.className = 'msg ai censored';
+            bubble.textContent = t('outputBan');
+            full = t('outputBan');
+          }
+
+          if (censorData.restrictedUntil) localStorage.setItem('happyai_until', censorData.restrictedUntil);
+          if (censorData.restricted) applyRestriction(censorData.reason);
+        } catch (e) {
+          console.error('검열 확인 실패:', e);
+        }
+      }
     }
 
     if (data.restrictedUntil) localStorage.setItem('happyai_until', data.restrictedUntil);
     if (data.restricted) applyRestriction(data.reason);
   } catch (e) {
     console.error('스트리밍 실패:', e);
-    bubble.className = 'msg ai plain';
+    bubble.className = 'msg ai censored';
     bubble.textContent = t('networkError');
   }
   history.push({ role: 'assistant', content: full });
