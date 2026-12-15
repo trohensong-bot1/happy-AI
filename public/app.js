@@ -321,15 +321,18 @@ async function send() {
             body: JSON.stringify({ deviceId: getDeviceId(), answer: full })
           });
           const censorData = await censorRes.json();
-          if (censorData.censored) {
-            // ✨ 기존 내용 완전 삭제 + 새 차단 메시지 삽입
-            bubble.innerHTML = ''; // 모든 자식 노드 제거
-            bubble.className = 'msg ai censored';
-            const textNode = document.createTextNode(t('outputBan'));
-            bubble.appendChild(textNode);
+            if (censorData.censored) {
+            // ✨ bubble 요소를 완전히 새 요소로 교체
+            const newBubble = document.createElement('div');
+            newBubble.className = 'msg ai censored';
+            newBubble.textContent = t('outputBan');
+            
+            // 기존 bubble을 새 bubble로 교체
+            bubble.parentNode.replaceChild(newBubble, bubble);
+            
+            // history에도 차단 메시지 저장
             full = t('outputBan');
             }
-
 
           if (censorData.restrictedUntil) localStorage.setItem('happyai_until', censorData.restrictedUntil);
           if (censorData.restricted) applyRestriction(censorData.reason);
