@@ -244,18 +244,22 @@ app.post('/api/chat', async (req, res) => {
       });
     }
 
-    // ② DeepSeek 호출 (stream:false)
     const lang = ['ko', 'en', 'ja', 'zh'].includes(language) ? language : 'ko';
-    const systemPrompt = SYSTEM_PROMPTS[lang];
-    
-    // ✨ 프롬프트 스위치 감지
-    const switches = await getPromptSwitches();
-    for (const [keyword, prompts] of Object.entries(switches)) {
-      if (lastUser.toLowerCase().includes(keyword.toLowerCase())) {
-        systemPrompt = prompts[lang] || prompts['ko'] || systemPrompt;
-        console.log(`🔄 프롬프트 변경: ${keyword} → ${lang}`);
-        break;
+    let systemPrompt = SYSTEM_PROMPTS[lang];
+
+    // ✨ 프롬프트 스위치 감지 (try-catch로 감싸서 실패해도 채팅은 계속)
+    try {
+      const switches = await getPromptSwitches();
+      for (const [keyword, prompts] of Object.entries(switches)) {
+        if (lastUser.toLowerCase().includes(keyword.toLowerCase())) {
+          systemPrompt = prompts[lang] || prompts['ko'] || systemPrompt;
+          console.log(`🔄 프롬프트 변경: ${keyword} → ${lang}`);
+          break;
+        }
       }
+    } catch (e) {
+      console.error('⚠️ 프롬프트 스위치 로드 실패 (계속 진행):', e.message);
+      // 프롬프트 스위치 실패해도 기본 프롬프트로 계속 진행
     }
     const upstream = await fetch(DEEPSEEK_URL, {
       method: 'POST',
