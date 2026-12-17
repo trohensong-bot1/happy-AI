@@ -22,7 +22,7 @@ const DEEPSEEK_KEY = process.env.DEEPSEEK_API_KEY;
 const DEEPSEEK_MODEL = process.env.DEEPSEEK_MODEL || 'deepseek-chat';
 const USAGE_LIMIT = parseInt(process.env.USAGE_LIMIT || '50000', 10);
 const CENSOR_LIMIT = parseInt(process.env.CENSOR_LIMIT || '10', 10);
-const RESTRICT_MS = parseInt(process.env.RESTRICT_HOURS || '24', 10) * 3600 * 1000;
+const RESTRICT_MS = parseFloat(process.env.RESTRICT_HOURS || '24') * 3600 * 1000;
 
 const SYSTEM_PROMPTS = {
   ko: `당신은 "Happy AI", 친근하고 유능한 AI 어시스턴트입니다.
