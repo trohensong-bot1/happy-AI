@@ -119,15 +119,38 @@ app.post('/api/bootstrap', async (req, res) => {
 
     const lists = await getLists();
 
-    // 처음 접속 시에도 이용량/검열 초과 여부 계산
     let restricted = isRestricted(device);
     let reason = null;
-    if (!restricted && device.usage > USAGE_LIMIT) {
-      device = await upsertDevice(deviceId, device.env, { restricted_until: new Date(Date.now() + RESTRICT_MS).toISOString() });
-      restricted = true; reason = 'usage';
-    } else if (!restricted && device.censor_count > CENSOR_LIMIT) {
-      device = await upsertDevice(deviceId, device.env, { restricted_until: new Date(Date.now() + RESTRICT_MS).toISOString() });
-      restricted = true; reason = 'censor';
+
+    // ✨ 제한이 풀렸으면 카운트 자동 리셋
+    if (!restricted && device.restricted_until) {
+      device = await upsertDevice(deviceId, device.env, { 
+        usage: 0, 
+        censor_count: 0,
+        restricted_until: null 
+      });
+    }
+
+    // ✨ 이미 제한 중이면 이유 판별
+    if (restricted) {
+      if (device.usage > USAGE_LIMIT) reason = 'usage';
+      else if (device.censor_count > CENSOR_LIMIT) reason = 'censor';
+      else reason = 'unknown';
+    } else {
+      // ✨ 제한이 없으면 새로 검사
+      if (device.usage > USAGE_LIMIT) {
+        device = await upsertDevice(deviceId, device.env, { 
+          restricted_until: new Date(Date.now() + RESTRICT_MS).toISOString() 
+        });
+        restricted = true; 
+        reason = 'usage';
+      } else if (device.censor_count > CENSOR_LIMIT) {
+        device = await upsertDevice(deviceId, device.env, { 
+          restricted_until: new Date(Date.now() + RESTRICT_MS).toISOString() 
+        });
+        restricted = true; 
+        reason = 'censor';
+      }
     }
 
     res.json({
@@ -145,7 +168,6 @@ app.post('/api/bootstrap', async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-
 /* ---------- API: 입력 검열 보고 (API 호출 없이 차단된 경우 이용량/검열 카운트) ---------- */
 app.post('/api/report-input-ban', async (req, res) => {
   try {
