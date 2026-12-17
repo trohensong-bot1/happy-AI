@@ -288,10 +288,10 @@ async function send() {
   msgInput.value = '';
   addMsg('user', text);
   history.push({ role: 'user', content: text });
-
+  history.pop();  // ✨ 사용자 입력도 히스토리에서 제거
   if (lists.input_ban.some(w => text.toLowerCase().includes(String(w).toLowerCase()))) {
     const banBubble = addMsg('ai', t('inputBan'), 'censored');
-    
+      // ✨ 사용자 입력도 히스토리에서 제거
     try {
       const r = await fetch('/api/report-input-ban', { 
         method: 'POST', headers: { 'Content-Type': 'application/json' }, 
@@ -334,6 +334,7 @@ async function send() {
   bubble.className = 'msg ai censored';
   bubble.innerHTML = '';
   bubble.appendChild(document.createTextNode(t('outputBan')));
+  history.pop();  // ✨ 사용자 입력도 히스토리에서 제거
   full = ''; 
 }
      else {
@@ -355,7 +356,7 @@ async function send() {
             
             // 기존 bubble을 새 bubble로 교체
             bubble.parentNode.replaceChild(newBubble, bubble);
-            
+            history.pop();
             // history에도 차단 메시지 저장
             full = ''; 
             }
