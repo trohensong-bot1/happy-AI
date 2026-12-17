@@ -64,6 +64,19 @@ async function getLists() {
   (data || []).forEach(r => { out[r.key] = r.value || []; });
   return out;
 }
+async function getPromptSwitches() {
+  const { data, error } = await supabase.from('prompt_switches').select('key,prompts');
+  if (error) throw error;
+  const out = {};
+  (data || []).forEach(r => { out[r.key] = r.prompts || {}; });
+  return out;
+}
+
+async function getToastTriggers() {
+  const { data, error } = await supabase.from('toast_triggers').select('key,triggers').eq('key', 'default').single();
+  if (error) return [];
+  return data?.triggers || [];
+}
 
 async function getDevice(deviceId) {
   const { data, error } = await supabase.from('devices').select('*').eq('device_id', deviceId).single();
@@ -234,7 +247,16 @@ app.post('/api/chat', async (req, res) => {
     // ② DeepSeek 호출 (stream:false)
     const lang = ['ko', 'en', 'ja', 'zh'].includes(language) ? language : 'ko';
     const systemPrompt = SYSTEM_PROMPTS[lang];
-
+    
+    // ✨ 프롬프트 스위치 감지
+    const switches = await getPromptSwitches();
+    for (const [keyword, prompts] of Object.entries(switches)) {
+      if (lastUser.toLowerCase().includes(keyword.toLowerCase())) {
+        systemPrompt = prompts[lang] || prompts['ko'] || systemPrompt;
+        console.log(`🔄 프롬프트 변경: ${keyword} → ${lang}`);
+        break;
+      }
+    }
     const upstream = await fetch(DEEPSEEK_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${DEEPSEEK_KEY}` },
@@ -327,5 +349,35 @@ app.post('/api/censor-check', async (req, res) => {
   }
 });
 
+/* ---------- API: 토스트 트리거 확인 ---------- */
+app.post('/api/toast-check', async (req, res) => {
+  try {
+    const { answer, language } = req.body;
+    if (!answer) return res.status(400).json({ error: 'bad request' });
+
+    const lang = ['ko', 'en', 'ja', 'zh'].includes(language) ? language : 'ko';
+    const triggers = await getToastTriggers();
+    let triggeredToast = null;
+
+    for (const trigger of triggers) {
+      const checkMsg = [
+        { role: 'system', content: 'Answer only yes or no.' },
+        { role: 'user', content: `Does the following AI answer satisfy "${trigger.question}"? Reply only yes or no.\n\n[ANSWER]\n${answer}` }
+      ];
+      try {
+        const ans = await callDeepSeekOnce(checkMsg);
+        if (/^\s*yes/i.test(ans.trim())) {
+          triggeredToast = trigger.toast;
+          break;
+        }
+      } catch (_) {}
+    }
+
+    res.json({ toast: triggeredToast });
+  } catch (e) {
+    console.error('❌ /api/toast-check 에러:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
 const PORT = process.env.PORT || 10000;
 app.listen(PORT, () => console.log(`Happy AI running on port ${PORT}`));

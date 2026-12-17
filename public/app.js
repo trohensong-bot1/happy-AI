@@ -70,9 +70,14 @@ if (!['ko', 'en', 'ja', 'zh'].includes(currentLang)) {
 }
 
 function t(key) {
-  return TRANSLATIONS[currentLang]?.[key] || TRANSLATIONS.ko[key] || key;
+  if (TRANSLATIONS[currentLang] && key in TRANSLATIONS[currentLang]) {
+    return TRANSLATIONS[currentLang][key];
+  }
+  if (key in TRANSLATIONS.ko) {
+    return TRANSLATIONS.ko[key];
+  }
+  return key;
 }
-
 const $ = id => document.getElementById(id);
 const chatArea = $('chatArea'), msgInput = $('msgInput'), sendBtn = $('sendBtn');
 let history = [];
@@ -86,6 +91,7 @@ function addCopyButton(bubble, text) {
   btn.className = 'copy-btn';
   btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
   btn.onclick = async () => {
+    if (btn.classList.contains('copied')) return; // 
     try {
       await navigator.clipboard.writeText(text);
       btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>';
@@ -356,6 +362,17 @@ async function send() {
 
           if (censorData.restrictedUntil) localStorage.setItem('happyai_until', censorData.restrictedUntil);
           if (censorData.restricted) applyRestriction(censorData.reason);
+                    // ✨ 토스트 트리거 확인
+          try {
+            const toastRes = await fetch('/api/toast-check', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ answer: full, language: currentLang })
+            });
+            const toastData = await toastRes.json();
+            if (toastData.toast) showToast(toastData.toast);
+          } catch (e) {
+            console.error('토스트 체크 실패:', e);
+          }
         } catch (e) {
           console.error('검열 확인 실패:', e);
         }
