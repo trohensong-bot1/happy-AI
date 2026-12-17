@@ -287,11 +287,12 @@ async function send() {
   sendBtn.disabled = true;
   msgInput.value = '';
   addMsg('user', text);
-  history.push({ role: 'user', content: text });
-  history.pop();  // ✨ 사용자 입력도 히스토리에서 제거
+  // ✨ history.push는 여기서 하지 않음 (input_ban 체크 후 호출)
+
+  // ① 입력 검열 (input_ban)
   if (lists.input_ban.some(w => text.toLowerCase().includes(String(w).toLowerCase()))) {
-    const banBubble = addMsg('ai', t('inputBan'), 'censored');
-      // ✨ 사용자 입력도 히스토리에서 제거
+    addMsg('ai', t('inputBan'), 'censored');
+    // ✨ history에 아무것도 추가하지 않음
     try {
       const r = await fetch('/api/report-input-ban', { 
         method: 'POST', headers: { 'Content-Type': 'application/json' }, 
@@ -304,6 +305,9 @@ async function send() {
     return;
   }
 
+  // ✨ input_ban에 걸리지 않았을 때만 history에 사용자 입력 추가
+  history.push({ role: 'user', content: text });
+
   const bubble = addMsg('ai', '');
   let full = '';
   try {
@@ -312,12 +316,13 @@ async function send() {
       body: JSON.stringify({ deviceId: getDeviceId(), messages: history, language: currentLang })
     });
 
-    if (res.status === 403) { applyRestriction('unknown'); finishTurn(); return; }
+    if (res.status === 403) { applyRestriction('unknown'); history.pop(); finishTurn(); return; }
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
       console.error('서버 응답 오류:', res.status, errText);
       bubble.className = 'msg ai censored';
       bubble.textContent = `⚠️ 서버 오류 (${res.status})`;
+      history.pop();
       finishTurn();
       return;
     }
@@ -326,18 +331,17 @@ async function send() {
     if (data.inputBanned) {
       bubble.className = 'msg ai censored';
       bubble.textContent = t('inputBan');
-      full = t('inputBan');
-} else if (data.censored && data.censorType === 'output_ban') {
-  full = data.reply || '';
-  await typeOut(bubble, full);   // ① 금지어까지 타이핑 출력
-  // ② 출력 끝난 뒤 같은 버블을 차단 메시지로 덮어쓰기 (별도 버블 X)
-  bubble.className = 'msg ai censored';
-  bubble.innerHTML = '';
-  bubble.appendChild(document.createTextNode(t('outputBan')));
-  history.pop();  // ✨ 사용자 입력도 히스토리에서 제거
-  full = ''; 
-}
-     else {
+      history.pop();  // ✨ 사용자 입력 제거
+      full = '';
+    } else if (data.censored && data.censorType === 'output_ban') {
+      full = data.reply || '';
+      await typeOut(bubble, full);
+      bubble.className = 'msg ai censored';
+      bubble.innerHTML = '';
+      bubble.appendChild(document.createTextNode(t('outputBan')));
+      history.pop();  // ✨ 사용자 입력 제거
+      full = '';
+    } else {
       full = data.reply || '';
       await typeOut(bubble, full);
 
@@ -348,22 +352,20 @@ async function send() {
             body: JSON.stringify({ deviceId: getDeviceId(), answer: full })
           });
           const censorData = await censorRes.json();
-            if (censorData.censored) {
-            // ✨ bubble 요소를 완전히 새 요소로 교체
+
+          if (censorData.censored) {
             const newBubble = document.createElement('div');
             newBubble.className = 'msg ai censored';
             newBubble.textContent = t('outputBan');
-            
-            // 기존 bubble을 새 bubble로 교체
             bubble.parentNode.replaceChild(newBubble, bubble);
-            history.pop();
-            // history에도 차단 메시지 저장
-            full = ''; 
-            }
+            history.pop();  // ✨ 사용자 입력 제거
+            full = '';
+          }
 
           if (censorData.restrictedUntil) localStorage.setItem('happyai_until', censorData.restrictedUntil);
           if (censorData.restricted) applyRestriction(censorData.reason);
-                    // ✨ 토스트 트리거 확인
+
+          // ✨ 토스트 트리거 확인
           try {
             const toastRes = await fetch('/api/toast-check', {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -386,11 +388,16 @@ async function send() {
     console.error('스트리밍 실패:', e);
     bubble.className = 'msg ai censored';
     bubble.textContent = t('networkError');
+    if (history[history.length - 1]?.role === 'user' && history[history.length - 1]?.content === text) {
+      history.pop();
+    }
   }
-  // ⭕ 수정 후
-  if (full) {  // ← 빈 문자열이 아닌 경우만 히스토리에 추가
+
+  // ✨ 검열되지 않은 정상 답변만 history에 추가
+  if (full) {
     history.push({ role: 'assistant', content: full });
-}
+  }
+
   finishTurn();
 }
 
