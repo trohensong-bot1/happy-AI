@@ -291,7 +291,7 @@ async function send() {
 
   if (lists.input_ban.some(w => text.toLowerCase().includes(String(w).toLowerCase()))) {
     const banBubble = addMsg('ai', t('inputBan'), 'censored');
-    history.push({ role: 'assistant', content: t('inputBan') });
+    
     try {
       const r = await fetch('/api/report-input-ban', { 
         method: 'POST', headers: { 'Content-Type': 'application/json' }, 
@@ -334,7 +334,7 @@ async function send() {
   bubble.className = 'msg ai censored';
   bubble.innerHTML = '';
   bubble.appendChild(document.createTextNode(t('outputBan')));
-  full = t('outputBan');
+  full = ''; 
 }
      else {
       full = data.reply || '';
@@ -357,7 +357,7 @@ async function send() {
             bubble.parentNode.replaceChild(newBubble, bubble);
             
             // history에도 차단 메시지 저장
-            full = t('outputBan');
+            full = ''; 
             }
 
           if (censorData.restrictedUntil) localStorage.setItem('happyai_until', censorData.restrictedUntil);
@@ -386,7 +386,10 @@ async function send() {
     bubble.className = 'msg ai censored';
     bubble.textContent = t('networkError');
   }
-  history.push({ role: 'assistant', content: full });
+  // ⭕ 수정 후
+  if (full) {  // ← 빈 문자열이 아닌 경우만 히스토리에 추가
+    history.push({ role: 'assistant', content: full });
+}
   finishTurn();
 }
 
